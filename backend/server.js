@@ -37,6 +37,10 @@ app.use((err, req, res, next) => {
   res.status(500).json({ error: 'Internal Server Error', details: err.message });
 });
 
-app.listen(PORT, () => {
-  console.log(`SmartERP backend server running on port ${PORT}`);
-});
+if (require.main === module) {
+  app.listen(PORT, () => {
+    console.log(`SmartERP backend server running on port ${PORT}`);
+  });
+}
+
+module.exports = app;
