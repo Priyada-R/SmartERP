@@ -1,0 +1,45 @@
+# CI/CD Production Build Verification Pipeline
+name: SmartERP CI/CD Pipeline
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout Repository
+      uses: actions/checkout@v3
+
+    - name: Setup Node.js Environment
+      uses: actions/setup-node@v3
+      with:
+        node-version: 18.x
+        cache: 'npm'
+        cache-dependency-path: |
+          backend/package-lock.json
+          frontend/package-lock.json
+
+    - name: Verify Express Backend Build
+      run: |
+        cd backend
+        npm ci
+        # Run tests or linting if available
+        # npm run test --if-present
+
+    - name: Verify Next.js Frontend Production Build
+      run: |
+        cd frontend
+        npm ci
+        npm run build
+      env:
+        # Prevent telemetry warning messages
+        NEXT_TELEMETRY_DISABLED: 1
+        # Set dummy environments for static generation validation
+        NEXT_PUBLIC_API_URL: "https://api.example.com"
+        NEXT_PUBLIC_SUPABASE_URL: "https://example.supabase.co"
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.example"
