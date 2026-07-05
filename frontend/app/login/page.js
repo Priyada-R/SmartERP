@@ -4,17 +4,28 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { signIn, signUp, isSupabaseConfigured } from '../../utils/supabase';
 import { useTheme } from '../../components/ThemeProvider';
+import { useKeyboard } from '../../components/keyboard/KeyboardContext';
+import useKeyboardShortcuts from '../../components/keyboard/useKeyboardShortcuts';
 import { Sun, Moon, Lock, Mail, Server, Shield, Sparkles } from 'lucide-react';
 
 export default function LoginPage() {
   const router = useRouter();
   const { theme, toggleTheme } = useTheme();
+  
+  const { pushContext, popContext } = useKeyboard();
+  
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isSignUp, setIsSignUp] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+
+  // Set form context
+  useEffect(() => {
+    pushContext('FORM');
+    return () => popContext('FORM');
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     // Check if user already logged in
@@ -28,7 +39,7 @@ export default function LoginPage() {
   }, [router]);
 
   const handleSubmit = async (e) => {
-    e.preventDefault();
+    if (e && e.preventDefault) e.preventDefault();
     setError('');
     setSuccess('');
     setLoading(true);
@@ -51,6 +62,19 @@ export default function LoginPage() {
       setLoading(false);
     }
   };
+
+  // Keyboard save shortcut
+  useKeyboardShortcuts([
+    {
+      id: 'login-submit',
+      shortcut: 'Ctrl+Enter',
+      description: 'Submit Login Form',
+      context: 'FORM',
+      handler: () => {
+        handleSubmit();
+      }
+    }
+  ], [email, password, isSignUp]);
 
   return (
     <div className="relative min-h-screen flex items-center justify-center overflow-hidden bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-200 transition-colors duration-300">

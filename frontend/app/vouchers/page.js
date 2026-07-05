@@ -6,10 +6,13 @@ import {
   Plus, Trash2, Save, ShoppingCart, ShoppingBag, 
   User, Calendar, FileSpreadsheet, CheckCircle
 } from 'lucide-react';
+import useKeyboardShortcuts from '../../components/keyboard/useKeyboardShortcuts';
+import { useRouter } from 'next/navigation';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
 
 export default function VouchersPage() {
+  const router = useRouter();
   const [voucherType, setVoucherType] = useState('SALES'); // 'SALES' or 'PURCHASE'
   const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
   const [voucherNumber, setVoucherNumber] = useState('');
@@ -28,6 +31,17 @@ export default function VouchersPage() {
     { stock_item_id: '', quantity: 1, rate: 0 }
   ]);
 
+  // Listen to command palette change events
+  useEffect(() => {
+    const handleTypeChange = (e) => {
+      if (e.detail) setVoucherType(e.detail);
+    };
+    window.addEventListener('changeVoucherType', handleTypeChange);
+    return () => {
+      window.removeEventListener('changeVoucherType', handleTypeChange);
+    };
+  }, []);
+
   const loadData = async () => {
     const activeCompanyId = localStorage.getItem('active_company_id');
     if (!activeCompanyId) return;
@@ -38,7 +52,6 @@ export default function VouchersPage() {
       const ledgersRes = await fetch(`${API_BASE}/api/ledgers?companyId=${activeCompanyId}`);
       if (ledgersRes.ok) {
         const ledgersData = await ledgersRes.json();
-        // Filter party ledgers based on SALES (Debtors) or PURCHASE (Creditors)
         const targetGroup = voucherType === 'SALES' ? 'Sundry Debtors' : 'Sundry Creditors';
         const filtered = ledgersData.filter(l => l.group_name === targetGroup);
         setPartyLedgers(filtered);
@@ -109,7 +122,7 @@ export default function VouchersPage() {
   };
 
   const handleSubmit = async (e) => {
-    e.preventDefault();
+    if (e && e.preventDefault) e.preventDefault();
     setMessage({ text: '', type: '' });
 
     const activeCompanyId = localStorage.getItem('active_company_id');
@@ -120,7 +133,6 @@ export default function VouchersPage() {
       return;
     }
 
-    // Filter out rows with unselected items
     const validRows = rows.filter(r => r.stock_item_id);
     if (validRows.length === 0) {
       setMessage({ text: 'Please add at least one stock item line to post the voucher.', type: 'error' });
@@ -147,10 +159,8 @@ export default function VouchersPage() {
 
       if (res.ok) {
         setMessage({ text: `Voucher ${voucherNumber} posted successfully! Balance and stock balances updated.`, type: 'success' });
-        // Reset form
         setNarration('');
         setRows([{ stock_item_id: '', quantity: 1, rate: 0 }]);
-        // Refresh voucher count/number
         loadData();
       } else {
         const err = await res.json();
@@ -170,6 +180,55 @@ export default function VouchersPage() {
     }).format(amount || 0);
   };
 
+  // Register Voucher Hotkeys
+  useKeyboardShortcuts([
+    {
+      id: 'voucher-swap-sales',
+      shortcut: 'F8',
+      description: 'Switch to Sales Voucher',
+      context: 'VOUCHER',
+      handler: () => {
+        setVoucherType('SALES');
+      }
+    },
+    {
+      id: 'voucher-swap-purchase',
+      shortcut: 'F9',
+      description: 'Switch to Purchase Voucher',
+      context: 'VOUCHER',
+      handler: () => {
+        setVoucherType('PURCHASE');
+      }
+    },
+    {
+      id: 'voucher-post-form',
+      shortcut: 'Ctrl+Enter',
+      description: 'Save & Post Voucher',
+      context: 'VOUCHER',
+      handler: () => {
+        handleSubmit();
+      }
+    },
+    {
+      id: 'voucher-add-row',
+      shortcut: 'Alt+A',
+      description: 'Add Particular Row',
+      context: 'VOUCHER',
+      handler: () => {
+        handleAddRow();
+      }
+    },
+    {
+      id: 'voucher-cancel',
+      shortcut: 'Esc',
+      description: 'Cancel and return to Dashboard',
+      context: 'VOUCHER',
+      handler: () => {
+        router.push('/dashboard');
+      }
+    }
+  ], [voucherType, partyLedgerId, rows, narration]);
+
   return (
     <DashboardLayout>
       <div className="space-y-6 max-w-5xl mx-auto">
@@ -177,7 +236,7 @@ export default function VouchersPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Transaction Voucher Entry</h1>
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            Create sales invoices and purchase receipts.
+            Create sales invoices and purchase receipts. (Press <kbd className="px-1 py-0.5 bg-slate-200 dark:bg-slate-800 rounded font-mono text-xs text-slate-600 dark:text-slate-400">F8</kbd> for Sales, <kbd className="px-1 py-0.5 bg-slate-200 dark:bg-slate-800 rounded font-mono text-xs text-slate-600 dark:text-slate-400">F9</kbd> for Purchase, <kbd className="px-1 py-0.5 bg-slate-200 dark:bg-slate-800 rounded font-mono text-xs text-slate-600 dark:text-slate-400">Ctrl+Enter</kbd> to save)
           </p>
         </div>
 
@@ -318,6 +377,19 @@ export default function VouchersPage() {
                         placeholder="Rate (INR)"
                         value={row.rate}
                         onChange={(e) => handleRowChange(index, 'rate', e.target.value)}
+                        // Tally feature: tab out on the last field adds a new row automatically
+                        onKeyDown={(e) => {
+                          if (e.key === 'Tab' && !e.shiftKey && index === rows.length - 1) {
+                            e.preventDefault();
+                            handleAddRow();
+                            // small timeout to let next row focus
+                            setTimeout(() => {
+                              const selects = document.querySelectorAll('select');
+                              const lastSelect = selects[selects.length - 1];
+                              if (lastSelect) lastSelect.focus();
+                            }, 50);
+                          }
+                        }}
                         className="w-full px-4 py-2.5 bg-white/50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-light/30 focus:border-brand-light text-sm text-right"
                       />
                     </div>
@@ -347,7 +419,7 @@ export default function VouchersPage() {
                   onClick={handleAddRow}
                   className="flex items-center gap-2 px-4 py-2 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-900 text-sm font-semibold rounded-xl transition-all"
                 >
-                  <Plus className="w-4 h-4" /> Add Row
+                  <Plus className="w-4 h-4" /> Add Row (Alt+A)
                 </button>
 
                 <div className="text-right">
@@ -394,7 +466,7 @@ export default function VouchersPage() {
                   className="flex items-center gap-2 px-6 py-3 bg-brand-light text-white text-sm font-semibold rounded-xl hover:bg-blue-600 transition-all shadow-md shadow-brand-light/10 disabled:opacity-50"
                 >
                   <Save className="w-4.5 h-4.5" />
-                  {submitLoading ? 'Posting...' : 'Save & Post Voucher'}
+                  {submitLoading ? 'Posting...' : 'Save & Post Voucher (Ctrl+Enter)'}
                 </button>
               </div>
             </div>

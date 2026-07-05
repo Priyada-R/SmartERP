@@ -1,11 +1,12 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import DashboardLayout from '../../components/DashboardLayout';
 import { 
   BarChart3, FileSpreadsheet, Trash2, Search, ArrowRight,
   TrendingUp, TrendingDown, DollarSign, Package, AlertCircle
 } from 'lucide-react';
+import useKeyboardShortcuts from '../../components/keyboard/useKeyboardShortcuts';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
 
@@ -25,6 +26,22 @@ export default function ReportsPage() {
   const [loading, setLoading] = useState(true);
   const [vchQuery, setVchQuery] = useState('');
 
+  // Keyboard navigation states
+  const [selectedVchIndex, setSelectedVchIndex] = useState(0);
+
+  const searchInputRef = useRef(null);
+
+  // Listen to command palette change events
+  useEffect(() => {
+    const handleTabChange = (e) => {
+      if (e.detail) setActiveTab(e.detail);
+    };
+    window.addEventListener('changeReportTab', handleTabChange);
+    return () => {
+      window.removeEventListener('changeReportTab', handleTabChange);
+    };
+  }, []);
+
   const loadReportData = async () => {
     const activeCompanyId = localStorage.getItem('active_company_id');
     if (!activeCompanyId) return;
@@ -32,7 +49,6 @@ export default function ReportsPage() {
     setLoading(true);
     try {
       if (activeTab === 'pl') {
-        // Fetch financials + stock items valuation
         const finRes = await fetch(`${API_BASE}/api/stock/financials?companyId=${activeCompanyId}`);
         const stockRes = await fetch(`${API_BASE}/api/stock/summary?companyId=${activeCompanyId}`);
         if (finRes.ok && stockRes.ok) {
@@ -42,18 +58,17 @@ export default function ReportsPage() {
           setStockSummary(stockData);
         }
       } else if (activeTab === 'stock') {
-        // Fetch full stock summary
         const res = await fetch(`${API_BASE}/api/stock/summary?companyId=${activeCompanyId}`);
         if (res.ok) {
           const data = await res.json();
           setStockSummary(data);
         }
       } else {
-        // Fetch all vouchers
         const res = await fetch(`${API_BASE}/api/vouchers?companyId=${activeCompanyId}`);
         if (res.ok) {
           const data = await res.json();
           setVouchers(data);
+          setSelectedVchIndex(0);
         }
       }
     } catch (err) {
@@ -74,12 +89,13 @@ export default function ReportsPage() {
   }, [activeTab]);
 
   const handleDeleteVoucher = async (id) => {
+    if (!id) return;
     if (!confirm('Are you sure you want to delete this voucher? All associated inventory transactions and ledger balances will be automatically reverted.')) return;
     try {
       const res = await fetch(`${API_BASE}/api/vouchers/${id}`, { method: 'DELETE' });
       if (res.ok) {
-        setVouchers(vouchers.filter(v => v.id !== id));
-        // Reload P&L or stock values if needed
+        setVouchers(prev => prev.filter(v => v.id !== id));
+        setSelectedVchIndex(0);
         loadReportData();
       }
     } catch (err) {
@@ -94,11 +110,8 @@ export default function ReportsPage() {
     }).format(amount || 0);
   };
 
-  // Calculate closing stock total valuation
   const totalClosingStockValue = stockSummary.reduce((sum, item) => sum + (item.closing_value || 0), 0);
   const totalOpeningStockValue = stockSummary.reduce((sum, item) => sum + (item.opening_value || 0), 0);
-
-  // Gross profit = (Sales + Closing Stock) - (Purchases + Opening Stock)
   const grossProfit = (financials.sales + totalClosingStockValue) - (financials.purchases + totalOpeningStockValue);
 
   const filteredVouchers = vouchers.filter(v => 
@@ -107,6 +120,108 @@ export default function ReportsPage() {
     v.voucher_type.toLowerCase().includes(vchQuery.toLowerCase())
   );
 
+  // Register keyboard hotkeys for reports view
+  useKeyboardShortcuts([
+    {
+      id: 'report-swap-pl',
+      shortcut: 'Alt+P',
+      description: 'View Profit & Loss Account',
+      context: 'REPORTS',
+      handler: () => {
+        setActiveTab('pl');
+      }
+    },
+    {
+      id: 'report-swap-stock',
+      shortcut: 'Alt+R',
+      description: 'View Stock Summary Book',
+      context: 'REPORTS',
+      handler: () => {
+        setActiveTab('stock');
+      }
+    },
+    {
+      id: 'report-swap-daybook',
+      shortcut: 'Alt+D',
+      description: 'View Day Book Transaction Log',
+      context: 'REPORTS',
+      handler: () => {
+        setActiveTab('statement');
+      }
+    },
+    {
+      id: 'reports-tab-left',
+      shortcut: 'ArrowLeft',
+      description: 'Switch Reports Tab Left',
+      context: 'REPORTS',
+      handler: () => {
+        setActiveTab(prev => {
+          if (prev === 'statement') return 'stock';
+          if (prev === 'stock') return 'pl';
+          return 'statement';
+        });
+      }
+    },
+    {
+      id: 'reports-tab-right',
+      shortcut: 'ArrowRight',
+      description: 'Switch Reports Tab Right',
+      context: 'REPORTS',
+      handler: () => {
+        setActiveTab(prev => {
+          if (prev === 'pl') return 'stock';
+          if (prev === 'stock') return 'statement';
+          return 'pl';
+        });
+      }
+    },
+    {
+      id: 'reports-vch-down',
+      shortcut: 'ArrowDown',
+      description: 'Select Next Voucher',
+      context: 'REPORTS',
+      handler: () => {
+        if (activeTab === 'statement' && filteredVouchers.length > 0) {
+          setSelectedVchIndex(prev => (prev + 1) % filteredVouchers.length);
+        }
+      }
+    },
+    {
+      id: 'reports-vch-up',
+      shortcut: 'ArrowUp',
+      description: 'Select Previous Voucher',
+      context: 'REPORTS',
+      handler: () => {
+        if (activeTab === 'statement' && filteredVouchers.length > 0) {
+          setSelectedVchIndex(prev => (prev - 1 + filteredVouchers.length) % filteredVouchers.length);
+        }
+      }
+    },
+    {
+      id: 'reports-delete-vch',
+      shortcut: 'Delete',
+      description: 'Delete Selected Voucher (Reverts Balances)',
+      context: 'REPORTS',
+      handler: () => {
+        if (activeTab === 'statement') {
+          const selected = filteredVouchers[selectedVchIndex];
+          if (selected) handleDeleteVoucher(selected.id);
+        }
+      }
+    },
+    {
+      id: 'reports-search-focus',
+      shortcut: 'Ctrl+F',
+      description: 'Search Vouchers',
+      context: 'REPORTS',
+      handler: () => {
+        if (activeTab === 'statement' && searchInputRef.current) {
+          searchInputRef.current.focus();
+        }
+      }
+    }
+  ], [activeTab, selectedVchIndex, filteredVouchers]);
+
   return (
     <DashboardLayout>
       <div className="space-y-6 max-w-5xl mx-auto">
@@ -114,7 +229,7 @@ export default function ReportsPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Financial Reports & Statements</h1>
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            Analyze business health and ledger statements.
+            Analyze business health and ledger statements. (Press <kbd className="px-1 py-0.5 bg-slate-200 dark:bg-slate-800 rounded font-mono text-xs text-slate-600 dark:text-slate-400">Alt+P</kbd> for P&L, <kbd className="px-1 py-0.5 bg-slate-200 dark:bg-slate-800 rounded font-mono text-xs text-slate-600 dark:text-slate-400">Alt+R</kbd> for Stock Summary)
           </p>
         </div>
 
@@ -295,8 +410,9 @@ export default function ReportsPage() {
                 <div className="relative max-w-md">
                   <Search className="absolute left-3.5 top-3.5 h-4.5 w-4.5 text-slate-400" />
                   <input
+                    ref={searchInputRef}
                     type="text"
-                    placeholder="Search by voucher number, party, type..."
+                    placeholder="Search by voucher number, party, type... (Ctrl+F)"
                     value={vchQuery}
                     onChange={(e) => setVchQuery(e.target.value)}
                     className="w-full pl-10 pr-4 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-light/30 focus:border-brand-light text-sm shadow-sm"
@@ -319,43 +435,52 @@ export default function ReportsPage() {
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100 dark:divide-slate-900 text-sm">
-                          {filteredVouchers.map((v) => (
-                            <tr key={v.id} className="hover:bg-slate-500/5 transition-all align-top">
-                              <td className="px-6 py-4 text-xs text-slate-500">{v.date}</td>
-                              <td className="px-6 py-4 font-bold">{v.voucher_number}</td>
-                              <td className="px-6 py-4 text-xs">
-                                <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
-                                  v.voucher_type === 'SALES' ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' :
-                                  v.voucher_type === 'PURCHASE' ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400' :
-                                  'bg-blue-500/10 text-blue-600 dark:text-blue-400'
-                                }`}>
-                                  {v.voucher_type}
-                                </span>
-                              </td>
-                              <td className="px-6 py-4 font-semibold">
-                                {v.party_ledger?.name}
-                                {v.items && v.items.length > 0 && (
-                                  <div className="mt-1 text-[10px] font-normal text-slate-500 space-y-0.5">
-                                    {v.items.map((item, idx) => (
-                                      <div key={idx}>
-                                        - {item.stock_item?.name}: {item.quantity} {item.stock_item?.unit} @ {formatCurrency(item.rate)}
-                                      </div>
-                                    ))}
-                                  </div>
-                                )}
-                              </td>
-                              <td className="px-6 py-4 text-xs text-slate-500 italic max-w-xs truncate">{v.narration || '-'}</td>
-                              <td className="px-6 py-4 text-right font-bold">{formatCurrency(v.amount)}</td>
-                              <td className="px-6 py-4 text-right">
-                                <button
-                                  onClick={() => handleDeleteVoucher(v.id)}
-                                  className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-800 text-rose-500 hover:bg-rose-500/10 hover:border-rose-500/20 transition-all inline-flex items-center"
-                                >
-                                  <Trash2 className="w-4 h-4" />
-                                </button>
-                              </td>
-                            </tr>
-                          ))}
+                          {filteredVouchers.map((v, idx) => {
+                            const isSelected = idx === selectedVchIndex;
+                            return (
+                              <tr 
+                                key={v.id} 
+                                className={`transition-all cursor-pointer align-top ${
+                                  isSelected ? 'selected-row-kbd font-semibold' : 'hover:bg-slate-500/5'
+                                }`}
+                                onClick={() => setSelectedVchIndex(idx)}
+                              >
+                                <td className="px-6 py-4 text-xs text-slate-500">{v.date}</td>
+                                <td className="px-6 py-4 font-bold">{v.voucher_number}</td>
+                                <td className="px-6 py-4 text-xs">
+                                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                                    v.voucher_type === 'SALES' ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' :
+                                    v.voucher_type === 'PURCHASE' ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400' :
+                                    'bg-blue-500/10 text-blue-600 dark:text-blue-400'
+                                  }`}>
+                                    {v.voucher_type}
+                                  </span>
+                                </td>
+                                <td className="px-6 py-4 font-semibold text-slate-900 dark:text-slate-100">
+                                  {v.party_ledger?.name}
+                                  {v.items && v.items.length > 0 && (
+                                    <div className="mt-1 text-[10px] font-normal text-slate-500 space-y-0.5">
+                                      {v.items.map((item, idx_item) => (
+                                        <div key={idx_item}>
+                                          - {item.stock_item?.name}: {item.quantity} {item.stock_item?.unit} @ {formatCurrency(item.rate)}
+                                        </div>
+                                      ))}
+                                    </div>
+                                  )}
+                                </td>
+                                <td className="px-6 py-4 text-xs text-slate-500 italic max-w-xs truncate">{v.narration || '-'}</td>
+                                <td className="px-6 py-4 text-right font-bold text-slate-950 dark:text-white">{formatCurrency(v.amount)}</td>
+                                <td className="px-6 py-4 text-right">
+                                  <button
+                                    onClick={() => handleDeleteVoucher(v.id)}
+                                    className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-800 text-rose-500 hover:bg-rose-500/10 hover:border-rose-500/20 transition-all inline-flex items-center"
+                                  >
+                                    <Trash2 className="w-4 h-4" />
+                                  </button>
+                                </td>
+                              </tr>
+                            );
+                          })}
                         </tbody>
                       </table>
                     </div>

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { useTheme } from './ThemeProvider';
 import { 
@@ -8,12 +8,24 @@ import {
   BookOpen, Receipt, BarChart3, ChevronRight, Menu, X, Sparkles
 } from 'lucide-react';
 
+import { useKeyboard } from './keyboard/KeyboardContext';
+import useKeyboardShortcuts from './keyboard/useKeyboardShortcuts';
+
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
 
 export default function DashboardLayout({ children }) {
   const router = useRouter();
   const pathname = usePathname();
   const { theme, toggleTheme } = useTheme();
+  
+  // Keyboard context hooks
+  const { 
+    pushContext, 
+    popContext, 
+    setContextActive, 
+    focusManager,
+    setCommandPaletteOpen
+  } = useKeyboard();
   
   const [user, setUser] = useState(null);
   const [companies, setCompanies] = useState([]);
@@ -24,6 +36,98 @@ export default function DashboardLayout({ children }) {
   const [newCompanyGstin, setNewCompanyGstin] = useState('');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [loading, setLoading] = useState(true);
+
+  const companyModalRef = useRef(null);
+  const companySelectRef = useRef(null);
+
+  // Pathname Context Synchronizer
+  useEffect(() => {
+    // Determine screen context based on route
+    let activeScreenContext = 'HOME';
+    if (pathname.startsWith('/ledgers')) activeScreenContext = 'LEDGER';
+    else if (pathname.startsWith('/vouchers')) activeScreenContext = 'VOUCHER';
+    else if (pathname.startsWith('/reports')) activeScreenContext = 'REPORTS';
+
+    pushContext(activeScreenContext);
+    
+    return () => {
+      popContext(activeScreenContext);
+    };
+  }, [pathname]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Company Modal Context Tracker
+  useEffect(() => {
+    setContextActive('MODAL', showCompanyModal);
+    if (showCompanyModal && companyModalRef.current) {
+      focusManager.pushAndFocus(companyModalRef.current.querySelector('input'));
+    }
+  }, [showCompanyModal]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Listen for custom global events triggered from Command Palette
+  useEffect(() => {
+    const openCo = () => setShowCompanyModal(true);
+    window.addEventListener('openCompanyModal', openCo);
+    return () => {
+      window.removeEventListener('openCompanyModal', openCo);
+    };
+  }, []);
+
+  const handleLogout = () => {
+    localStorage.removeItem('demo_session');
+    localStorage.removeItem('active_company_id');
+    router.push('/login');
+  };
+
+  // Register layout-specific shortcuts
+  useKeyboardShortcuts([
+    {
+      id: 'focus-company-dropdown',
+      shortcut: 'F1',
+      description: 'Open Company Selection',
+      context: 'GLOBAL',
+      handler: () => {
+        if (companySelectRef.current) {
+          companySelectRef.current.focus();
+        }
+      }
+    },
+    {
+      id: 'company-info',
+      shortcut: 'F3',
+      description: 'Company Information Modal',
+      context: 'GLOBAL',
+      handler: () => {
+        setShowCompanyModal(true);
+      }
+    },
+    {
+      id: 'go-home',
+      shortcut: 'Ctrl+H',
+      description: 'Go to Home Dashboard',
+      context: 'GLOBAL',
+      handler: () => router.push('/dashboard')
+    },
+    {
+      id: 'global-logout',
+      shortcut: 'Ctrl+Q',
+      description: 'Logout / Sign Out',
+      context: 'GLOBAL',
+      handler: handleLogout
+    },
+    {
+      id: 'escape-layout-overlays',
+      shortcut: 'Esc',
+      description: 'Close Modals and Menus',
+      context: 'GLOBAL',
+      priority: 5,
+      handler: () => {
+        if (showCompanyModal) {
+          setShowCompanyModal(false);
+          focusManager.popAndRestore();
+        }
+      }
+    }
+  ], [showCompanyModal, companies]);
 
   // Authenticate and load companies
   useEffect(() => {
@@ -106,12 +210,6 @@ export default function DashboardLayout({ children }) {
       // Dispatch custom event so pages know to reload metrics
       window.dispatchEvent(new Event('companyChanged'));
     }
-  };
-
-  const handleLogout = () => {
-    localStorage.removeItem('demo_session');
-    localStorage.removeItem('active_company_id');
-    router.push('/login');
   };
 
   const navItems = [
@@ -208,6 +306,7 @@ export default function DashboardLayout({ children }) {
               <Building className="w-4 h-4 text-slate-500 dark:text-slate-400" />
               {companies.length > 0 ? (
                 <select
+                  ref={companySelectRef}
                   value={selectedCompany?.id || ''}
                   onChange={(e) => handleCompanyChange(e.target.value)}
                   className="bg-transparent border-none text-sm font-semibold focus:ring-0 focus:outline-none cursor-pointer text-slate-800 dark:text-slate-100"
@@ -267,7 +366,11 @@ export default function DashboardLayout({ children }) {
 
       {/* Create Company Modal */}
       {showCompanyModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+        <div 
+          ref={companyModalRef}
+          onKeyDown={(e) => focusManager.trapFocus(e, companyModalRef.current)}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm"
+        >
           <div className="glass w-full max-w-md p-6 rounded-3xl shadow-xl border border-slate-200/50 dark:border-slate-800/50">
             <div className="flex justify-between items-center mb-6">
               <h3 className="text-lg font-semibold flex items-center gap-2">
