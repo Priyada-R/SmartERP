@@ -39,7 +39,7 @@ app.use((err, req, res, next) => {
 
 if (require.main === module) {
   app.listen(PORT, () => {
-    console.log(`SSKD ERP backend server running on port ${PORT}`);
+    console.log(`SmartERP backend server running on port ${PORT}`);
   });
 }
 

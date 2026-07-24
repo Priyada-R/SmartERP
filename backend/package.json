@@ -1,7 +1,7 @@
 {
-  "name": "sskd-erp-backend",
+  "name": "smarterp-backend",
   "version": "1.0.0",
-  "description": "SSKD ERP backend server",
+  "description": "SmartERP backend server",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

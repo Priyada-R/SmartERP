@@ -98,7 +98,7 @@ export default function HelpSystem() {
 
         {/* Footer */}
         <div className="px-6 py-4 border-t border-slate-800 text-center text-[10px] text-slate-500">
-          SSKD ERP Keyboard Navigation System • Operating like Tally ERP
+          SmartERP Keyboard Navigation System • Operating like Tally ERP
         </div>
       </div>
     </div>

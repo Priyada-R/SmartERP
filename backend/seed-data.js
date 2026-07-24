@@ -20,7 +20,7 @@ async function seed() {
     const { data: companyData, error: companyErr } = await supabase
       .from('companies')
       .insert({
-        name: 'SSKD ERP Technologies Pvt Ltd',
+        name: 'SmartERP Technologies Pvt Ltd',
         address: '123 Tech Park, Silicon Valley, Bengaluru'
       })
       .select()

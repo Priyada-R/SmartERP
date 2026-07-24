@@ -1,4 +1,4 @@
-# Production Dockerfile for SSKD ERP Express Backend
+# Production Dockerfile for SmartERP Express Backend
 FROM node:18-alpine AS base
 
 # Install dependencies only when needed
