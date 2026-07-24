@@ -1,6 +1,6 @@
-# SmartERP Production Deployment Guide
+# SSKD ERP Production Deployment Guide
 
-Follow this guide to deploy your full-stack SmartERP application with production best practices.
+Follow this guide to deploy your full-stack SSKD ERP application with production best practices.
 
 ---
 
@@ -29,7 +29,7 @@ You can deploy the backend to **Render**, **Railway**, or any containerized serv
 2. Click **New +** -> select **Web Service**.
 3. Link your GitHub repository (`https://github.com/Priyada-R/SmartERP`).
 4. Set the following configurations:
-   - **Name**: `smarterp-api`
+   - **Name**: `sskd-erp-api`
    - **Root Directory**: `backend`
    - **Environment**: `Docker` (Render will automatically detect the production `Dockerfile` in the root directory)
 5. Under **Environment Variables**, add:
@@ -37,7 +37,7 @@ You can deploy the backend to **Render**, **Railway**, or any containerized serv
    - `NODE_ENV` = `production`
    - `SUPABASE_URL` = `https://ddohjhciahtkvepynbkh.supabase.co`
    - `SUPABASE_KEY` = `your_supabase_service_role_key` (This is found under Supabase Project Settings -> API)
-6. Click **Deploy Web Service**. Render will build your Docker image and expose a public URL (e.g. `https://smarterp-api.onrender.com`).
+6. Click **Deploy Web Service**. Render will build your Docker image and expose a public URL (e.g. `https://sskd-erp-api.onrender.com`).
 
 ---
 
@@ -53,7 +53,7 @@ The frontend is optimized for **Vercel**.
    - **Framework Preset**: `Next.js`
    - **Root Directory**: `frontend`
 5. Expand **Environment Variables** and insert:
-   - `NEXT_PUBLIC_API_URL` = `https://smarterp-api.onrender.com` (Your backend service URL from Render)
+   - `NEXT_PUBLIC_API_URL` = `https://sskd-erp-api.onrender.com` (Your backend service URL from Render)
    - `NEXT_PUBLIC_SUPABASE_URL` = `https://ddohjhciahtkvepynbkh.supabase.co`
    - `NEXT_PUBLIC_SUPABASE_ANON_KEY` = `your_supabase_anon_public_key`
 6. Click **Deploy**. Vercel will optimize your build, run compilation checks, and launch the site.

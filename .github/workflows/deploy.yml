@@ -1,5 +1,5 @@
 # CI/CD Production Build Verification Pipeline
-name: SmartERP CI/CD Pipeline
+name: SSKD ERP CI/CD Pipeline
 
 on:
   push:

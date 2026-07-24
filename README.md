@@ -1,6 +1,6 @@
-# SmartERP – Tally-Style Web ERP System
+# SSKD ERP – Tally-Style Web ERP System
 
-SmartERP is a modern, enterprise-grade, web-based ERP (Enterprise Resource Planning) system inspired by Tally ERP. It is engineered for fully keyboard-driven, mouse-free, and high-efficiency business accounting and inventory management.
+SSKD ERP is a modern, enterprise-grade, web-based ERP (Enterprise Resource Planning) system inspired by Tally ERP. It is engineered for fully keyboard-driven, mouse-free, and high-efficiency business accounting and inventory management.
 
 The system is built to allow operators to perform all day-to-day bookkeeping, master creation, voucher posting, and financial reporting without ever lifting their hands from the keyboard.
 

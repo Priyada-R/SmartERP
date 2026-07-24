@@ -114,7 +114,7 @@ export default function LoginPage() {
             <Server className="w-4 h-4 mt-0.5 shrink-0" />
             <div>
               <span className="font-semibold block mb-1">Local Demo Mode</span>
-              Supabase credentials not configured yet. You can sign in using any credentials (e.g., <code className="bg-amber-500/20 px-1 rounded">demo@smarterp.com</code> / <code className="bg-amber-500/20 px-1 rounded">demo123</code>).
+              Supabase credentials not configured yet. You can sign in using any credentials (e.g., <code className="bg-amber-500/20 px-1 rounded">demo@sskd-erp.com</code> / <code className="bg-amber-500/20 px-1 rounded">demo123</code>).
             </div>
           </div>
         )}

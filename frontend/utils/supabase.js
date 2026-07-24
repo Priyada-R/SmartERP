@@ -21,7 +21,7 @@ export async function signIn(email, password) {
   } else {
     // Demo Mode bypass
     console.log('Using demo login bypass (Supabase not configured)');
-    if (email === 'demo@smarterp.com' && password === 'demo123') {
+    if (email === 'demo@sskd-erp.com' && password === 'demo123') {
       return { id: '00000000-0000-0000-0000-000000000000', email };
     }
     // Let any login succeed for convenience if the user is just playing around

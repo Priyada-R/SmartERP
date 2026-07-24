@@ -6,7 +6,7 @@ import KeyboardProvider from "../components/keyboard/KeyboardProvider";
 const inter = Inter({ subsets: ["latin"] });
 
 export const metadata = {
-  title: "SmartERP - Modern cloud bookkeeping & inventory",
+  title: "SSKD ERP - Modern cloud bookkeeping & inventory",
   description: "A premium, Tally-inspired web ERP for companies, ledgers, and transaction vouchers with automatic inventory updates.",
 };
 
